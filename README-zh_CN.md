@@ -1,127 +1,82 @@
 # mv-smart
 
-`mv-smart` 是一个 Python + Meson 命令行应用项目模板。  
-`mv-smart` 是此模板中的一个**示例应用**；同一仓库中可以继续添加更多应用。
-
-## 仓库结构
-
-- `src/` - Python 源码（示例 `mv-smart.py` 与共享辅助模块 `commons.py`）
-- `tests/` - Python 单元测试（`unittest`）
-- `debian/` - Debian 打包元数据
-- `po/` - gettext 翻译目录
-- `man/` - AsciiDoc man 页源文件（`man/*.adoc`）
-- `meson.build` - 安装、测试与辅助目标
-
-## 示例应用：`mv-smart`
-
-`mv-smart` 是一个类似 `cat` 的工具：
+`mv-smart` 像 `mv(1)` 一样移动文件/目录，并同步改写 IDE/agent 的 session
+绑定，使聊天记录在重命名后仍然挂在新路径上。
 
 ```bash
-mv-smart [OPTION]... [FILE]...
+mv-smart [OPTION]... SOURCE... DEST
+mv-smart --detect-only -v /path/to/dir
 ```
 
-- 如果未提供 `FILE`，则从 `stdin` 读取。
-- 如果某个 `FILE` 为 `-`，则在该位置从 `stdin` 读取。
-- 输出写入 `stdout`。
+## 后端
 
-支持的选项：
+| 后端 | 覆盖范围 |
+|------|----------|
+| **cursor** | Cursor / Grok Build：`~/.cursor/projects/<slug>`、workspaceStorage、`storage.json`、`glass.localAgentProjects`、`workspaceMetadata` |
+| **windsurf** | Windsurf Cascade 的 workspaceStorage + `storage.json` |
+| **devin** | Devin（布局与 Windsurf 相同） |
 
-- `-v`, `--verbose`
-- `-q`, `--quiet`
-- `-h`, `--help`
-- `--version`
+新后端放在 `src/backends/`。
+
+## 仓库布局
+
+- `src/` - Python 源码（`mv-smart.py`、`paths.py`、`runtime.py`、`backends/`）
+- `tests/` - Python 单元测试（`unittest`）
+- `debian/` - Debian 打包元数据
+- `po/` - gettext 消息目录
+- `man/` - AsciiDoc man 页源（`man/*.adoc`）
+- `meson.build` - 安装规则、测试与辅助目标
+
+## 选项
+
+| 选项 | 含义 |
+|------|------|
+| `-n`, `--dry-run` | 只打印动作，不移动、不写盘 |
+| `--detect-only` | 只扫描 session |
+| `-t DIR` | 把所有源移动到 `DIR` |
+| `-f` | 覆盖已存在的目标 |
+| `-v` / `-q` | 详细 / 安静 |
+| `--backends=cursor,windsurf` | 只启用列出的后端 |
+| `--no-cursor` / `--no-windsurf` / `--no-devin` | 禁用某一个后端 |
+
+## 示例
+
+```bash
+mv-smart "/home/cursor/problemsolve/old name" "/home/cursor/problemsolve/new readable title"
+mv-smart -n --detect-only ~/proj
+mv-smart -t /home/cursor/archive foo bar baz
+```
 
 ## 构建与测试
 
-### 构建依赖（Debian 示例）
-
 ```bash
 sudo apt install meson ninja-build python3 gettext asciidoctor
-```
-
-### 配置并构建
-
-使用绝对构建目录 `/build`：
-
-```bash
 meson setup /build
 ninja -C /build
-```
-
-### 运行测试
-
-```bash
 meson test -C /build
 ```
 
-Meson 通过 `python3 -m unittest discover` 执行 `tests/test_*.py`。
+请使用绝对构建目录 `/build`。
 
-## i18n（gettext）
-
-`mv-smart` 使用 `po/` 下的 gettext 翻译文件（`*.po` 与生成的 `.mo` 文件）。
-
-MvSmart 风格建议 `po/LINGUAS` 至少包含：**ar bn de es fr hi id it ja ko pt ru sv
-ta te th tr ur vi zh_CN zh_TW**（英文为 msgid 源语言；`zh-cn`/`zh-tw` 对应
-`zh_CN`/`zh_TW`）。
-
-- 安装后运行时从系统 locale 目录加载翻译。
-- 开发态运行（`/build/mv-smart`）若存在 `/build/po`，会优先使用项目内翻译资源。
-
-### 同步翻译词条
-
-使用 `posync` 从当前源码字符串同步词条：
+## 国际化
 
 ```bash
 ninja -C /build posync
+LANGUAGE=zh_CN /build/mv-smart --help
 ```
 
-`posync` 会：
-
-- 为 `po/LINGUAS` 中每种语言补齐缺失消息
-- 移除源码中已不再使用的废弃消息
-
-### 构建翻译文件
-
-```bash
-ninja -C /build
-```
-
-### 快速测试语言
-
-建议优先使用 `LANGUAGE=<lang>`，在开发环境中选择更稳定：
-
-```bash
-LANGUAGE=ja /build/mv-smart -h
-LANGUAGE=zh_CN /build/mv-smart -h
-```
-
-`LANG=<lang>.<encoding>` 是否生效取决于系统是否已生成对应 locale。
-
-## 安装 / 符号链接辅助命令
-
-常规安装：
+## 安装
 
 ```bash
 meson install -C /build
-```
-
-调试符号链接工作流（在已配置的安装前缀下）：
-
-```bash
 ninja -C /build install-symlinks
 ninja -C /build uninstall-symlinks
-```
-
-## Debian 打包
-
-```bash
-dpkg-buildpackage -us -uc
 ```
 
 ## 许可证
 
 Copyright (C) 2026 Lenik <mv-smart@bodz.net>
 
-采用 **AGPL-3.0-or-later** 许可。  
-本项目明确反对 AI 剥削与 AI 霸权，反对无脑 MIT 式许可证和政治愚蠢的 BSD 式许可证。  
-完整文本及项目补充条款见 `LICENSE`。
+以 **AGPL-3.0-or-later** 授权。
+本项目明确反对 AI 剥削与 AI 霸权，并拒绝无脑 MIT 式授权以及政治上幼稚的
+BSD 式授权。详见 `LICENSE`。

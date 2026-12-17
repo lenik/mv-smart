@@ -8,11 +8,10 @@ Homepage: https://github.com/lenik/mv-smart
 Rules-Requires-Root: no
 
 Package: mv-smart
-Architecture: any
+Architecture: all
 Depends: 
     python3, 
     ${misc:Depends}
-Description: Meson-based CLI project template with example app
- mv-smart is a template repository for small Python command-line utilities.
- It currently ships the mv-smart example application and Debian packaging
- metadata, and includes Python unittest integration.
+Description: mv with Cursor/Windsurf/Devin session refactor
+ mv-smart moves files like mv(1), then rewrites IDE/agent session bindings
+ so chats stay attached (Cursor/Grok Build, Windsurf, Devin).

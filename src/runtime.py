@@ -2,8 +2,7 @@
 # Copyright (C) 2026 Lenik <mv-smart@bodz.net>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# Template example: shared helpers live in src/commons.* (not a real module name).
-# In a concrete program, rename to something specific (e.g. stream_copy.py).
+# Runtime helpers for mv-smart (i18n + version).
 
 from __future__ import annotations
 
@@ -11,7 +10,6 @@ import gettext
 import locale
 import os
 from pathlib import Path
-from typing import BinaryIO
 
 TEXT_DOMAIN = "mv-smart"
 
@@ -30,15 +28,19 @@ def init_i18n(argv0: str) -> gettext.NullTranslations:
     return trans
 
 
-def copy_stream(src: BinaryIO, dst: BinaryIO) -> None:
-    while True:
-        chunk = src.read(8192)
-        if not chunk:
-            return
-        dst.write(chunk)
-        dst.flush()
-
-
-def copy_file(path: str, out: BinaryIO) -> None:
-    with open(path, "rb") as fh:
-        copy_stream(fh, out)
+def program_version() -> str:
+    """Return package version from VERSION / env, else 'dev'."""
+    env = os.environ.get("MV_SMART_VERSION")
+    if env:
+        return env.lstrip("v")
+    here = Path(__file__).resolve().parent
+    candidates = [here / "VERSION", here.parent / "VERSION"]
+    # src/runtime.py → project root VERSION
+    if here.name == "src":
+        candidates.append(here.parent / "VERSION")
+    for candidate in candidates:
+        if candidate.is_file():
+            text = candidate.read_text(encoding="utf-8").strip()
+            if text:
+                return text.lstrip("v")
+    return "dev"

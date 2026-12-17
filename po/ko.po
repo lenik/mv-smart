@@ -2,79 +2,147 @@ msgid ""
 msgstr ""
 "Project-Id-Version: mv-smart\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-04-24 22:31+0800\n"
+"POT-Creation-Date: 2026-12-04 18:51+0800\n"
 "Language: ko\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: src/mv-smart.c:32
+#: src/mv-smart.py:23
 msgid ""
-"Usage: mv-smart [OPTION]... [FILE]...\n"
-"Concatenate FILE(s) to standard output. With no FILE, or when FILE is -,\n"
-"read standard input.\n"
+"Usage: mv-smart [OPTION]... SOURCE... DEST\n"
+"   or: mv-smart [OPTION]... -t DIRECTORY SOURCE...\n"
+"   or: mv-smart [OPTION]... --detect-only SOURCE...\n"
+"Move SOURCE to DEST like mv(1), then rewrite IDE/agent session\n"
+"bindings so chats stay attached (Cursor/Grok Build, Windsurf, Devin).\n"
 msgstr ""
-"사용법: mv-smart [OPTION]... [FILE]...\n"
-"FILE 내용을 이어서 표준 출력으로 보냅니다. FILE이 없거나 FILE이 - 이면,\n"
-"표준 입력을 읽습니다.\n"
 
-#: src/mv-smart.c:38
+#: src/mv-smart.py:31
+msgid "Options:\n"
+msgstr ""
+
+#: src/mv-smart.py:33
+msgid "move all sources into DIR\n"
+msgstr ""
+
+#: src/mv-smart.py:35
+msgid "print actions; do not move or write\n"
+msgstr ""
+
+#: src/mv-smart.py:37
+msgid "overwrite an existing destination\n"
+msgstr ""
+
+#: src/mv-smart.py:39
 msgid "repeat for more verbose loggings\n"
 msgstr "더 자세한 로그를 보려면 반복 지정\n"
 
-#: src/mv-smart.c:40
+#: src/mv-smart.py:41
 msgid "show less logging messages\n"
 msgstr "로그 메시지를 더 적게 표시\n"
 
-#: src/mv-smart.c:42
+#: src/mv-smart.py:43
+msgid "enable only these backends (comma-separated)\n"
+msgstr ""
+
+#: src/mv-smart.py:45
+msgid "skip Cursor / Grok Build\n"
+msgstr ""
+
+#: src/mv-smart.py:47
+msgid "skip Windsurf\n"
+msgstr ""
+
+#: src/mv-smart.py:49
+msgid "skip Devin\n"
+msgstr ""
+
+#: src/mv-smart.py:51
+msgid "scan for sessions; do not move\n"
+msgstr ""
+
+#: src/mv-smart.py:53
 msgid "display this help and exit\n"
 msgstr "도움말을 표시하고 종료\n"
 
-#: src/mv-smart.c:44
+#: src/mv-smart.py:55
 msgid "output version information and exit\n"
 msgstr "버전 정보를 표시하고 종료\n"
 
-#: src/mv-smart.c:46
-#, fuzzy, c-format
-msgid "Report bugs to: <%s>\n"
+#: src/mv-smart.py:57
+#, python-brace-format
+msgid "Backends: {names}\n"
+msgstr ""
+
+#: src/mv-smart.py:59
+#, fuzzy, python-brace-format
+msgid "Report bugs to: <{email}>\n"
 msgstr "버그 제보: <%s>\n"
 
-#: src/mv-smart.c:54
-#, c-format
-msgid "hello, world!\n"
-msgstr ""
-
-#: src/mv-smart.c:81
-#, fuzzy, c-format
-msgid "Copyright (C) %d %s\n"
+#: src/mv-smart.py:64
+#, fuzzy, python-brace-format
+msgid "Copyright (C) {year} {author}\n"
 msgstr "저작권 (C) %d %s\n"
 
-#: src/mv-smart.c:82
-msgid ""
-"License AGPL-3.0-or-later: <https://www.gnu.org/licenses/agpl-3.0.html>\n"
-msgstr ""
-"라이선스 AGPL-3.0-or-later: <https://www.gnu.org/licenses/agpl-3.0.html>\n"
+#: src/mv-smart.py:65
+msgid "License AGPL-3.0-or-later: <https://www.gnu.org/licenses/agpl-3.0.html>\n"
+msgstr "라이선스 AGPL-3.0-or-later: <https://www.gnu.org/licenses/agpl-3.0.html>\n"
 
-#: src/mv-smart.c:84
+#: src/mv-smart.py:66
 msgid "This is free software: you are free to change and redistribute it.\n"
 msgstr "이것은 자유 소프트웨어이며 자유롭게 수정 및 재배포할 수 있습니다.\n"
 
-#: src/mv-smart.c:86
+#: src/mv-smart.py:67
 msgid "This project opposes AI exploitation and AI hegemony.\n"
 msgstr "이 프로젝트는 AI 착취와 AI 패권에 반대합니다.\n"
 
-#: src/mv-smart.c:87
-msgid ""
-"This project rejects mindless MIT-style licensing and politically naive BSD-"
-"style licensing.\n"
-msgstr ""
-"이 프로젝트는 무비판적 MIT식 라이선스와 정치적으로 어리석은 BSD식 라이선스를 "
-"거부합니다.\n"
+#: src/mv-smart.py:70
+msgid "This project rejects mindless MIT-style licensing and politically naive BSD-style licensing.\n"
+msgstr "이 프로젝트는 무비판적 MIT식 라이선스와 정치적으로 어리석은 BSD식 라이선스를 거부합니다.\n"
 
-#: src/mv-smart.c:90
+#: src/mv-smart.py:74
 msgid "There is NO WARRANTY, to the extent permitted by law.\n"
 msgstr "법이 허용하는 한 어떠한 보증도 없습니다.\n"
 
-#: src/lib.c:49
-#, c-format
-msgid "%s: write error\n"
+#: src/mv-smart.py:83
+msgid "Move files/directories like mv, then rewrite IDE/agent session references (Cursor/Grok Build, Windsurf, Devin, …)."
+msgstr ""
+
+#: src/mv-smart.py:130
+msgid "mv-smart: missing file operand"
+msgstr ""
+
+#: src/mv-smart.py:131
+msgid "Try 'mv-smart --help' for more information."
+msgstr ""
+
+#: src/mv-smart.py:148
+#, python-brace-format
+msgid "mv-smart: unknown backend(s): {names}"
+msgstr ""
+
+#: src/mv-smart.py:156
+msgid "mv-smart: no backends enabled"
+msgstr ""
+
+#: src/mv-smart.py:164
+msgid "mv-smart: --detect-only does not take -t/--target-directory"
+msgstr ""
+
+#: src/mv-smart.py:175
+msgid "mv-smart: missing destination operand"
+msgstr ""
+
+#: src/mv-smart.py:186
+#, python-brace-format
+msgid "mv-smart: cannot stat '{path}': No such file or directory"
+msgstr ""
+
+#: src/mv-smart.py:217
+#, python-brace-format
+msgid "mv-smart: destination exists: {path} (use -f to overwrite)"
+msgstr ""
+
+#: src/mv-smart.py:238
+#, python-brace-format
+msgid "mv-smart: failed to move {src} -> {dst}: {err}"
 msgstr ""

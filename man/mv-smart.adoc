@@ -9,31 +9,64 @@ v{project-version}, {project-year}
 
 == Name
 
-mv-smart - concatenate files to standard output
+mv-smart - move paths and rewrite IDE/agent session bindings
 
 == Synopsis
 
-*mv-smart* [_OPTION_]... [_FILE_]...
+*mv-smart* [_OPTION_]... _SOURCE_... _DEST_
+
+*mv-smart* [_OPTION_]... *-t* _DIRECTORY_ _SOURCE_...
+
+*mv-smart* [_OPTION_]... *--detect-only* _SOURCE_...
 
 == Description
 
-Copy each _FILE_ to standard output in order.
-If _FILE_ is a single dash (*-*), read standard input at that position.
-If no _FILE_ is given, read standard input once.
+Move each _SOURCE_ to _DEST_ using rules similar to *mv*(1), then rewrite
+IDE/agent session metadata so chats and workspaces stay attached to the new
+path.
 
-*mv-smart* is similar in spirit to *cat*(1): it writes the concatenation of
-inputs to standard output.
+Built-in backends:
+
+* *cursor* — Cursor / Grok Build project slugs under `~/.cursor/projects/`,
+  workspaceStorage, `storage.json`, `glass.localAgentProjects`, and
+  `workspaceMetadata`.
+* *windsurf* — Windsurf Cascade workspaceStorage and `storage.json`.
+* *devin* — Devin (same layout as Windsurf).
+
+Cascade `.pb` chat blobs are UUID-keyed and are not rewritten.
 
 == Options
 
+*-t, --target-directory* _DIR_::
+  Move all sources into _DIR_ (like *mv -t*).
+
+*-n, --dry-run*::
+  Print planned filesystem and metadata actions without writing.
+
+*-f, --force*::
+  Overwrite an existing destination path.
+
 *-v, --verbose*::
-  Print each file name (or ``standard input`` for *-*) to standard error
-  before copying that input.
+  Print more detail (including empty backend results).
   Repeat for more verbose logging.
 
 *-q, --quiet*::
-  Suppress messages that would be printed by *--verbose*.
-  If both *--verbose* and *--quiet* are given, *--quiet* wins.
+  Suppress informational messages.
+
+*--backends*=_LIST_::
+  Comma-separated backends to enable (default: all).
+
+*--no-cursor*::
+  Skip the Cursor / Grok Build backend.
+
+*--no-windsurf*::
+  Skip the Windsurf backend.
+
+*--no-devin*::
+  Skip the Devin backend.
+
+*--detect-only*::
+  Scan _SOURCE_ paths for session bindings and exit without moving.
 
 *-h, --help*::
   Print a usage summary and exit successfully.
@@ -47,7 +80,18 @@ inputs to standard output.
   Success.
 
 *1*::
-  An error occurred (invalid options, unreadable file, or I/O error).
+  A move or metadata rewrite failed.
+
+*2*::
+  Invalid usage (missing operands, unknown backend, …).
+
+== Notes
+
+Close Cursor/Windsurf windows on the path being moved when possible;
+`state.vscdb` may be locked while the application runs.
+
+Cursor project slug = absolute path without leading `/`, with `/`, `_`, and
+spaces turned into `-`.
 
 == Author
 

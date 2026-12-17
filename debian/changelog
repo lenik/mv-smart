@@ -1,3 +1,24 @@
+mv-smart (0.1.0) unstable; urgency=medium
+
+  * Replace the cat-style template puff with a session-aware mv utility.
+  * Detect and migrate Cursor/Grok Build project slugs, workspaceStorage,
+    storage.json, glass.localAgentProjects, and workspaceMetadata.
+  * Detect and migrate Windsurf and Devin workspaceStorage + storage.json.
+  * Add pluggable backends under src/backends/ (cursor, windsurf, devin).
+  * Lay out the tree as a zephyr Python package: Meson, debian/, packaging/,
+    man/*.adoc, po/, scripts/, and AGPL-3.0-or-later metadata.
+  * Fix meson.build assignment targets for the hyphenated project name
+    (mv_smart_exe); sync backends into the builddir; install runtime.py,
+    paths.py, and backends beside the binary.
+  * Externalize install-symlinks / uninstall-symlinks under scripts/ and
+    correct RPM %files / noarch after zfr ize.
+  * Document the CLI in man/mv-smart.adoc, README.md, and README-zh_CN.md.
+  * Add path-helper unit tests; refresh bash completion and package
+    descriptions.
+
+ -- Lenik (谢继雷) <lenik@bodz.net>  Fri, 04 Dec 2026 18:49:58 +0800
+
+
 mv-smart (0.0.1) unstable; urgency=medium
 
   * Initial release

@@ -1,2 +1,8 @@
 src/mv-smart.py
-src/common_lib.py
+src/runtime.py
+src/paths.py
+src/backends/__init__.py
+src/backends/base.py
+src/backends/cursor.py
+src/backends/vscode_layout.py
+src/backends/windsurf.py

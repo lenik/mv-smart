@@ -4,12 +4,15 @@
 %{!?version:%global version 0.0.0}
 %{!?srcversion:%global srcversion %{version}}
 
+%global debug_package %{nil}
+
 Name:           mv-smart
 Version:        %{version}
 Release:        1%{?dist}
-Summary:        Meson-based CLI project template with example app
+Summary:        mv with Cursor/Windsurf/Devin session refactor
 
 License:        AGPL-3.0-or-later
+BuildArch:      noarch
 URL:            https://github.com/lenik/mv-smart
 Packager:       Lenik <mv-smart@bodz.net>
 Source0:        %{name}-%{srcversion}.tar.xz
@@ -23,9 +26,8 @@ BuildRequires:  asciidoctor
 Requires:       python3
 
 %description
-mv-smart is a template repository for small Python command-line utilities.
-It currently ships the mv-smart example application and Debian packaging
-metadata, and includes Python unittest integration.
+mv-smart moves files like mv(1), then rewrites IDE/agent session bindings
+so chats stay attached (Cursor/Grok Build, Windsurf, Devin).
 
 %prep
 %setup -q -n %{name}-%{srcversion}
@@ -46,12 +48,13 @@ meson install -C build --destdir=%{buildroot}
 
 %files
 %{_bindir}/mv-smart
-%{_bindir}/common_lib.py
+%{_bindir}/runtime.py
+%{_bindir}/paths.py
+%{_bindir}/backends/
 %{_datadir}/bash-completion/completions/mv-smart
 %{_mandir}/man1/mv-smart.1*
-%{_datadir}/doc/%{name}/
 %{_datadir}/locale/*/LC_MESSAGES/mv-smart.mo
-
+%{_datadir}/doc/mv-smart/
 %changelog
 * Thu Aug 20 2026 Lenik <mv-smart@bodz.net>
 - Align spec with debian/control (Meson, AGPL-3.0-or-later).

@@ -37,7 +37,7 @@ pkgdocdir = datadir / 'doc' / meson.project_name()
 
 subdir('po')
 
-mv-smart_exe = custom_target(
+mv_smart_exe = custom_target(
     'mv-smart',
     input: 'src/mv-smart.py',
     output: 'mv-smart',
@@ -53,14 +53,65 @@ mv-smart_exe = custom_target(
     install_dir: bindir,
 )
 
-commons_mod = custom_target(
-    'commons',
-    input: 'src/commons.py',
-    output: 'commons.py',
+foreach mod : ['runtime.py', 'paths.py']
+    custom_target(
+        mod,
+        input: 'src' / mod,
+        output: mod,
+        command: ['cp', '@INPUT@', '@OUTPUT@'],
+        build_by_default: true,
+        install: true,
+        install_dir: bindir,
+    )
+endforeach
+
+# Uninstalled @BUILD_ROOT@/mv-smart reads VERSION beside runtime.py.
+custom_target(
+    'VERSION',
+    input: 'VERSION',
+    output: 'VERSION',
     command: ['cp', '@INPUT@', '@OUTPUT@'],
     build_by_default: true,
-    install: true,
-    install_dir: bindir,
+)
+
+# Mirror src/backends into the builddir so uninstalled @BUILD_ROOT@/mv-smart works.
+backends_inputs = files(
+    'src/backends/__init__.py',
+    'src/backends/base.py',
+    'src/backends/cursor.py',
+    'src/backends/vscode_layout.py',
+    'src/backends/windsurf.py',
+)
+backends_sync = custom_target(
+    'backends',
+    input: backends_inputs,
+    output: 'backends.stamp',
+    command: [
+        py,
+        '-c',
+        '''
+import os, shutil, sys
+outdir = sys.argv[1]
+os.makedirs(os.path.join(outdir, "backends"), exist_ok=True)
+for src in sys.argv[2:]:
+    shutil.copy2(src, os.path.join(outdir, "backends", os.path.basename(src)))
+open(os.path.join(outdir, "backends.stamp"), "w").close()
+        ''',
+        '@OUTDIR@',
+        '@INPUT@',
+    ],
+    build_by_default: true,
+)
+
+install_data(
+    [
+        'src/backends/__init__.py',
+        'src/backends/base.py',
+        'src/backends/cursor.py',
+        'src/backends/vscode_layout.py',
+        'src/backends/windsurf.py',
+    ],
+    install_dir: bindir / 'backends',
 )
 
 install_data(
@@ -76,25 +127,6 @@ install_data(
         'README-zh_CN.md',
     ],
     install_dir: pkgdocdir,
-)
-
-custom_target(
-    'mv-smart-man',
-    input: 'man/mv-smart.adoc',
-    output: 'mv-smart.1',
-    command: [
-        asciidoctor,
-        '-b', 'manpage',
-        '-a', 'project-version=' + meson.project_version(),
-        '-a', 'project-year=@0@'.format(project_year),
-        '-a', 'project-author=' + project_author,
-        '-a', 'project-email=' + project_email,
-        '-o', '@OUTPUT@',
-        '@INPUT@',
-    ],
-    build_by_default: true,
-    install: true,
-    install_dir: mandir / 'man1',
 )
 
 test(
@@ -132,17 +164,13 @@ run_target(
     'install-symlinks',
     command: [
         'bash',
-        '-euc', '''
-            prefix="@0@"
-            bindir="@1@"
-            datadir="@2@"
-            mandir="@3@"
-            mkdir -p "$bindir" "$datadir/bash-completion/completions" "$mandir/man1"
-            sudo ln -sfn "@BUILD_ROOT@/mv-smart" "$bindir/mv-smart"
-            sudo ln -sfn "@BUILD_ROOT@/mv-smart.1" "$mandir/man1/mv-smart.1"
-            sudo ln -sfn "@SOURCE_ROOT@/mv-smart.bash" "$datadir/bash-completion/completions/mv-smart"
-            printf "Symlinks installed under %s\n" "$prefix"
-        '''.format(get_option('prefix'), bindir, datadir, mandir),
+        meson.project_source_root() / 'scripts' / 'install-symlinks.sh',
+        meson.project_source_root(),
+        meson.project_build_root(),
+        get_option('prefix'),
+        bindir,
+        datadir,
+        mandir,
     ],
 )
 
@@ -150,20 +178,36 @@ run_target(
     'uninstall-symlinks',
     command: [
         'bash',
-        '-euc', '''
-            prefix="@0@"
-            bindir="@1@"
-            datadir="@2@"
-            mandir="@3@"
-            for p in "$bindir/mv-smart" "$mandir/man1/mv-smart.1" "$datadir/bash-completion/completions/mv-smart"
-            do
-                if [ -L "$p" ]; then
-                    sudo rm -f "$p"
-                    printf "Removed %s\n" "$p"
-                else
-                    printf "Skipped (not a symlink): %s\n" "$p"
-                fi
-            done
-        '''.format(get_option('prefix'), bindir, datadir, mandir),
+        meson.project_source_root() / 'scripts' / 'uninstall-symlinks.sh',
+        meson.project_source_root(),
+        meson.project_build_root(),
+        get_option('prefix'),
+        bindir,
+        datadir,
+        mandir,
     ],
 )
+
+puffs = [
+    'mv-smart',
+]
+foreach puff : puffs
+  custom_target(
+    puff + '-man',
+    input: 'man' / (puff + '.adoc'),
+    output: puff + '.1',
+    command: [
+      asciidoctor,
+      '-b', 'manpage',
+      '-a', 'project-version=' + meson.project_version(),
+      '-a', 'project-year=@0@'.format(project_year),
+      '-a', 'project-author=' + project_author,
+      '-a', 'project-email=' + project_email,
+      '-o', '@OUTPUT@',
+      '@INPUT@',
+    ],
+    build_by_default: true,
+    install: true,
+    install_dir: mandir / 'man1',
+  )
+endforeach

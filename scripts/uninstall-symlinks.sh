@@ -11,9 +11,10 @@ datadir="${5:-$prefix/share}"
 mandir="${6:-$prefix/share/man}"
 for p in \
     "$bindir/mv-smart" \
-    "$bindir/runtime.py" \
-    "$bindir/paths.py" \
-    "$bindir/backends" \
+    "$datadir/mv-smart/runtime.py" \
+    "$datadir/mv-smart/paths.py" \
+    "$datadir/mv-smart/VERSION" \
+    "$datadir/mv-smart/backends" \
     "$mandir/man1/mv-smart.1" \
     "$datadir/bash-completion/completions/mv-smart"
 do

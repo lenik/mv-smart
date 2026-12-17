@@ -34,6 +34,7 @@ datadir = prefix / get_option('datadir')
 localedir = prefix / get_option('localedir')
 mandir = prefix / get_option('mandir')
 pkgdocdir = datadir / 'doc' / meson.project_name()
+pkglibdir = datadir / meson.project_name()
 
 subdir('po')
 
@@ -61,7 +62,7 @@ foreach mod : ['runtime.py', 'paths.py']
         command: ['cp', '@INPUT@', '@OUTPUT@'],
         build_by_default: true,
         install: true,
-        install_dir: bindir,
+        install_dir: pkglibdir,
     )
 endforeach
 
@@ -72,6 +73,8 @@ custom_target(
     output: 'VERSION',
     command: ['cp', '@INPUT@', '@OUTPUT@'],
     build_by_default: true,
+    install: true,
+    install_dir: pkglibdir,
 )
 
 # Mirror src/backends into the builddir so uninstalled @BUILD_ROOT@/mv-smart works.
@@ -111,7 +114,7 @@ install_data(
         'src/backends/vscode_layout.py',
         'src/backends/windsurf.py',
     ],
-    install_dir: bindir / 'backends',
+    install_dir: pkglibdir / 'backends',
 )
 
 install_data(

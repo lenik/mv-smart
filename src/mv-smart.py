@@ -7,9 +7,32 @@
 from __future__ import annotations
 
 import argparse
+import os
 import shutil
 import sys
+from pathlib import Path
 from typing import TextIO
+
+
+def _add_libdir() -> None:
+    """Put helper modules on sys.path for builddir and prefix installs."""
+    here = Path(__file__).resolve().parent
+    candidates: list[Path] = []
+    env = os.environ.get("MV_SMART_LIBDIR")
+    if env:
+        candidates.append(Path(env))
+    candidates.append(here)
+    # Prefix layout: $prefix/bin/mv-smart + $prefix/share/mv-smart/
+    candidates.append(here.parent / "share" / "mv-smart")
+    for cand in candidates:
+        if (cand / "runtime.py").is_file():
+            path = str(cand)
+            if path not in sys.path:
+                sys.path.insert(0, path)
+            return
+
+
+_add_libdir()
 
 from backends import list_backend_names, load_backends
 from runtime import init_i18n, program_version

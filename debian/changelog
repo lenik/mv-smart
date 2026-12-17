@@ -21,8 +21,11 @@ mv-smart (0.1.0) unstable; urgency=medium
     chats stay attached after a rename.
   * Add scripts/repair-cursor-sessions to rebind Cursor chats after a
     folder rename once Cursor is quit.
+  * Install runtime.py, paths.py, backends/, and VERSION under
+    share/mv-smart so /usr/bin is not filled with generic module names
+    (avoids colliding with identicon's /usr/bin/runtime.py).
 
- -- Lenik (谢继雷) <lenik@bodz.net>  Thu, 17 Dec 2026 15:20:29 +0800
+ -- Lenik (谢继雷) <lenik@bodz.net>  Thu, 17 Dec 2026 15:26:00 +0800
 
 mv-smart (0.0.1) unstable; urgency=medium
 

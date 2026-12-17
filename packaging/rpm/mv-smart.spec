@@ -48,9 +48,7 @@ meson install -C build --destdir=%{buildroot}
 
 %files
 %{_bindir}/mv-smart
-%{_bindir}/runtime.py
-%{_bindir}/paths.py
-%{_bindir}/backends/
+%{_datadir}/mv-smart/
 %{_datadir}/bash-completion/completions/mv-smart
 %{_mandir}/man1/mv-smart.1*
 %{_datadir}/locale/*/LC_MESSAGES/mv-smart.mo

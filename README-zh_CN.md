@@ -12,7 +12,7 @@ mv-smart --detect-only -v /path/to/dir
 
 | 后端 | 覆盖范围 |
 |------|----------|
-| **cursor** | Cursor / Grok Build：`~/.cursor/projects/<slug>`、workspaceStorage、`storage.json`、`glass.localAgentProjects`、`workspaceMetadata` |
+| **cursor** | Cursor / Grok Build：`~/.cursor/projects/<slug>`、workspaceStorage（`md5(path+inode)`）、`storage.json`、`glass.localAgentProjects`、`workspaceMetadata`、`composerHeaders` |
 | **windsurf** | Windsurf Cascade 的 workspaceStorage + `storage.json` |
 | **devin** | Devin（布局与 Windsurf 相同） |
 
@@ -72,6 +72,17 @@ meson install -C /build
 ninja -C /build install-symlinks
 ninja -C /build uninstall-symlinks
 ```
+
+## 注意
+
+- 尽量先关闭正在使用该路径的 Cursor/Windsurf 窗口；应用运行时
+  `state.vscdb` 可能被锁定。
+- Cursor 项目 slug = 去掉开头 `/` 的绝对路径，并把 `/`、`_` 和空格换成 `-`。
+- Cursor 单文件夹 workspaceStorage 的 id = 绝对路径与目录 inode 拼接后的 MD5。
+  重命名会保留 inode，因此 `mv-smart` 会移动该目录并改写 `composerHeaders`。
+- Cascade 的 `.pb` 聊天文件按 UUID 存放，不会改写。
+- 若路径已经改名，请先退出 Cursor，再运行 `scripts/repair-cursor-sessions`
+  把聊天重新绑到新路径。
 
 ## 许可证
 

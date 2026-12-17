@@ -12,7 +12,7 @@ mv-smart --detect-only -v /path/to/dir
 
 | Backend | What it covers |
 |---------|----------------|
-| **cursor** | Cursor / Grok Build: `~/.cursor/projects/<slug>`, workspaceStorage, `storage.json`, `glass.localAgentProjects`, `workspaceMetadata` |
+| **cursor** | Cursor / Grok Build: `~/.cursor/projects/<slug>`, workspaceStorage (`md5(path+inode)`), `storage.json`, `glass.localAgentProjects`, `workspaceMetadata`, `composerHeaders` |
 | **windsurf** | Windsurf Cascade workspaceStorage + `storage.json` |
 | **devin** | Devin (same layout as Windsurf) |
 
@@ -114,7 +114,11 @@ dpkg-buildpackage -us -uc
   `state.vscdb` may be locked while the app runs.
 - Cursor project slug = absolute path without leading `/`, with `/`, `_`, and
   spaces turned into `-`.
+- Cursor workspaceStorage id = MD5 of absolute path + directory inode.
+  `mv-smart` moves that directory and retargets `composerHeaders`.
 - Cascade `.pb` chat blobs are UUID-keyed and are not rewritten.
+- After a rename that already happened, quit Cursor and run
+  `scripts/repair-cursor-sessions` to rebind chats to the new path.
 
 ## License
 

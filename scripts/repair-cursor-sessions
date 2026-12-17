@@ -1,0 +1,519 @@
+#!/usr/bin/env python3
+# Copyright (C) 2026 Lenik <mv-smart@bodz.net>
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Rebind Cursor chats after a folder rename.
+
+Cursor must be fully quit before running this (it overwrites state.vscdb from
+memory on exit/flush). Typical flow:
+
+  1. Quit all Cursor windows
+  2. ~/bin/repair-cursor-sessions
+  3. Start Cursor and open the renamed folder
+
+What it fixes:
+  - workspaceStorage/<id>  (id = md5(path + inode))
+  - global composerHeaders.workspaceId + embedded workspaceIdentifier
+  - workspace composer.composerData selectedComposerIds
+  - glass.localAgentProjects.v1 workspace.id / uri / name
+  - workspaceMetadata.entries workspaceId / paths
+  - optional: markdown.fenced-languages spam from preview-vscode
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import shutil
+import sqlite3
+import subprocess
+import sys
+from pathlib import Path
+from urllib.parse import quote, unquote
+
+# Batch rename map from /home/cursor/problemsolve (old basename -> new basename)
+PROBLEMSOLVE_RENAMES: dict[str, str] = {
+    "awseip": "aws dual eip second nic unreachable",
+    "ban2in": "ban2 ethernet cannot reach kr1",
+    "ban2nginx": "ban2 nginx luci install broken",
+    "cjkindent": "pluma chinese indent misaligned",
+    "cursorhang": "s1 cursor slow under vnc",
+    "hdmispk_nosound": "hdmi monitor has no sound",
+    "jb": "jb account crypto miner incident",
+    "p73 bios update failed": "thinkpad p73 bios update failed",
+    "raspi5wifi": "raspberry pi 5 wifi not found",
+    "s1-boot": "s1 boot loop after proxmox kernel",
+    "s1hang": "s1 high cpu after docker restart",
+    "s1-idrac": "s1 idrac discovery and console",
+    "s1net": "s1 network and firmware issues",
+    "s1pg": "s1 postgresql socket missing",
+    "s1-post": "s1 r640 post and idrac recovery",
+    "wg-s1": "wireguard mesh between hosts",
+    "vncviewerproblem": "tigervnc mouse clicks eaten",
+}
+
+HOME = Path.home()
+WS_ROOT = HOME / ".config/Cursor/User/workspaceStorage"
+GLOBAL_DB = HOME / ".config/Cursor/User/globalStorage/state.vscdb"
+STORAGE_JSON = HOME / ".config/Cursor/User/globalStorage/storage.json"
+SETTINGS_JSON = HOME / ".config/Cursor/User/settings.json"
+PROBLEMSOLVE = Path("/home/cursor/problemsolve")
+
+
+def workspace_id(path: str | Path, ino: int | None = None) -> str:
+    p = str(Path(path).resolve() if Path(path).exists() else Path(path).absolute())
+    if ino is None:
+        ino = Path(p).stat().st_ino
+    h = hashlib.md5()
+    h.update(p.encode("utf-8"))
+    h.update(str(ino).encode("utf-8"))
+    return h.hexdigest()
+
+
+def file_uri(path: str) -> str:
+    return "file://" + quote(path, safe="/")
+
+
+def uri_obj(path: str) -> dict:
+    return {
+        "$mid": 1,
+        "fsPath": path,
+        "external": file_uri(path),
+        "path": path,
+        "scheme": "file",
+    }
+
+
+def cursor_running() -> list[str]:
+    try:
+        out = subprocess.check_output(
+            ["pgrep", "-a", "-f", r"/usr/share/cursor/cursor(\s|$)"],
+            text=True,
+        )
+    except subprocess.CalledProcessError:
+        return []
+    lines = []
+    for line in out.splitlines():
+        # ignore helper-only noise if any
+        if "type=zygote" in line or "gpu-process" in line or "utility" in line:
+            continue
+        if "/usr/share/cursor/cursor" in line and "--type=" not in line:
+            lines.append(line)
+        elif "/usr/share/cursor/cursor ." in line or line.rstrip().endswith("cursor"):
+            lines.append(line)
+    # Fallback: any main process
+    if not lines:
+        lines = [l for l in out.splitlines() if "--type=" not in l]
+    return lines
+
+
+def log(msg: str) -> None:
+    print(msg)
+
+
+def repair_one(
+    *,
+    old_path: str | None,
+    new_path: str,
+    dry_run: bool,
+) -> None:
+    new_p = Path(new_path)
+    if not new_p.is_dir():
+        log(f"SKIP missing dir: {new_path}")
+        return
+
+    ino = new_p.stat().st_ino
+    new_id = workspace_id(new_path, ino)
+    old_id = workspace_id(old_path, ino) if old_path else None
+    new_name = new_p.name
+
+    log(f"== {new_name}")
+    log(f"   path={new_path}")
+    log(f"   ino={ino} new_id={new_id}")
+    if old_id:
+        log(f"   old_id={old_id}")
+
+    old_dir = WS_ROOT / old_id if old_id else None
+    new_dir = WS_ROOT / new_id
+
+    # 1) workspaceStorage folder
+    if old_dir and old_dir.is_dir() and not new_dir.exists():
+        log(f"   move workspaceStorage/{old_id} -> {new_id}")
+        if not dry_run:
+            shutil.move(str(old_dir), str(new_dir))
+    elif old_dir and old_dir.is_dir() and new_dir.is_dir():
+        log(f"   merge composers from {old_id} into {new_id}")
+        if not dry_run:
+            _merge_composer_data(old_dir / "state.vscdb", new_dir / "state.vscdb")
+            bak = Path(str(old_dir) + ".bak-pre-id-migrate")
+            if not bak.exists():
+                shutil.move(str(old_dir), str(bak))
+                log(f"   archived {old_dir.name} -> {bak.name}")
+    elif not new_dir.is_dir():
+        log("   WARNING: no workspaceStorage for new or old id")
+        return
+
+    if not dry_run and new_dir.is_dir():
+        wj = new_dir / "workspace.json"
+        wj.write_text(json.dumps({"folder": file_uri(new_path)}, indent=2) + "\n")
+
+    # 2) composerHeaders (column + embedded workspaceIdentifier)
+    n_headers = _retarget_headers(
+        old_id=old_id,
+        new_id=new_id,
+        new_path=new_path,
+        new_name=new_name,
+        dry_run=dry_run,
+    )
+    log(f"   composerHeaders retargeted: {n_headers}")
+
+    # 3) selectedComposerIds in workspace DB
+    if not dry_run:
+        cids = _header_composer_ids(new_id)
+        if cids:
+            _write_selected_composers(new_dir / "state.vscdb", cids)
+            log(f"   selectedComposerIds: {[c[:8] for c in cids]}")
+
+    # 4) glass + workspaceMetadata
+    if not dry_run:
+        _fix_glass_and_meta(old_id=old_id, new_id=new_id, new_path=new_path, new_name=new_name)
+
+
+def _merge_composer_data(src_db: Path, dst_db: Path) -> None:
+    if not src_db.is_file() or not dst_db.is_file():
+        return
+    scon = sqlite3.connect(str(src_db))
+    dcon = sqlite3.connect(str(dst_db))
+    try:
+        scur, dcur = scon.cursor(), dcon.cursor()
+        scur.execute("select value from ItemTable where key='composer.composerData'")
+        dcur.execute("select value from ItemTable where key='composer.composerData'")
+        srow, drow = scur.fetchone(), dcur.fetchone()
+        if not srow:
+            return
+        sdata = json.loads(srow[0])
+        ddata = (
+            json.loads(drow[0])
+            if drow
+            else {
+                "selectedComposerIds": [],
+                "lastFocusedComposerIds": [],
+                "hasMigratedComposerData": False,
+                "hasMigratedMultipleComposers": True,
+            }
+        )
+        merged: list[str] = []
+        for cid in (sdata.get("selectedComposerIds") or []) + (
+            ddata.get("selectedComposerIds") or []
+        ):
+            if cid not in merged:
+                merged.append(cid)
+        if not merged:
+            return
+        ddata["selectedComposerIds"] = merged
+        ddata["lastFocusedComposerIds"] = [merged[0]]
+        ddata["hasMigratedMultipleComposers"] = True
+        dcur.execute(
+            "insert or replace into ItemTable(key,value) values(?,?)",
+            ("composer.composerData", json.dumps(ddata)),
+        )
+        dcon.commit()
+    finally:
+        scon.close()
+        dcon.close()
+
+
+def _retarget_headers(
+    *,
+    old_id: str | None,
+    new_id: str,
+    new_path: str,
+    new_name: str,
+    dry_run: bool,
+) -> int:
+    if not GLOBAL_DB.is_file():
+        return 0
+    con = sqlite3.connect(str(GLOBAL_DB), timeout=120)
+    try:
+        cur = con.cursor()
+        updated = 0
+        # Rows already on new_id but with stale embedded identifier
+        cur.execute(
+            "select composerId, workspaceId, value from composerHeaders "
+            "where workspaceId=? or workspaceId=?",
+            (new_id, old_id or ""),
+        )
+        rows = cur.fetchall()
+        # Also catch headers whose embedded fsPath is the old path / wrong id
+        # but workspaceId is something else — scan by JSON if old_id known
+        if old_id:
+            cur.execute(
+                "select composerId, workspaceId, value from composerHeaders "
+                "where value like ?",
+                (f"%{old_id}%",),
+            )
+            extra = cur.fetchall()
+            seen = {(r[0], r[1]) for r in rows}
+            for r in extra:
+                if (r[0], r[1]) not in seen:
+                    rows.append(r)
+
+        for cid, wid, val in rows:
+            try:
+                data = json.loads(val) if val else {}
+            except json.JSONDecodeError:
+                data = {}
+            wi = data.get("workspaceIdentifier") or {}
+            uri = (wi.get("uri") or {}) if isinstance(wi, dict) else {}
+            fs = uri.get("fsPath") if isinstance(uri, dict) else None
+            need = wid != new_id or wi.get("id") != new_id or fs != new_path
+            if not need:
+                continue
+            data["workspaceIdentifier"] = {"id": new_id, "uri": uri_obj(new_path)}
+            # Keep existing names; for known primary pluma hist force title
+            if cid == "bc18727f-23bf-4b81-8558-e5fbab2f1954":
+                data["name"] = new_name
+            elif not data.get("name") and data.get("unifiedMode") == "agent":
+                data["name"] = new_name
+            new_val = json.dumps(data, separators=(",", ":"))
+            updated += 1
+            if not dry_run:
+                cur.execute(
+                    "update composerHeaders set workspaceId=?, value=? where composerId=?",
+                    (new_id, new_val, cid),
+                )
+        if updated and not dry_run:
+            con.commit()
+        return updated
+    finally:
+        con.close()
+
+
+def _header_composer_ids(workspace_id: str) -> list[str]:
+    con = sqlite3.connect(f"file:{GLOBAL_DB}?mode=ro", uri=True)
+    try:
+        cur = con.cursor()
+        cur.execute(
+            "select composerId from composerHeaders where workspaceId=? "
+            "order by createdAt asc",
+            (workspace_id,),
+        )
+        return [r[0] for r in cur.fetchall()]
+    finally:
+        con.close()
+
+
+def _write_selected_composers(db: Path, cids: list[str]) -> None:
+    if not db.is_file() or not cids:
+        return
+    con = sqlite3.connect(str(db), timeout=60)
+    try:
+        cur = con.cursor()
+        data = {
+            "selectedComposerIds": cids,
+            "lastFocusedComposerIds": [cids[0]],
+            "hasMigratedComposerData": False,
+            "hasMigratedMultipleComposers": True,
+        }
+        cur.execute(
+            "insert or replace into ItemTable(key,value) values(?,?)",
+            ("composer.composerData", json.dumps(data)),
+        )
+        con.commit()
+    finally:
+        con.close()
+
+
+def _fix_glass_and_meta(
+    *,
+    old_id: str | None,
+    new_id: str,
+    new_path: str,
+    new_name: str,
+) -> None:
+    con = sqlite3.connect(str(GLOBAL_DB), timeout=120)
+    try:
+        cur = con.cursor()
+        # glass
+        cur.execute(
+            "select value from ItemTable where key='glass.localAgentProjects.v1'"
+        )
+        row = cur.fetchone()
+        if row:
+            glass = json.loads(row[0])
+            changed = False
+            for p in glass:
+                ws = p.get("workspace") or {}
+                uri = ws.get("uri") or {}
+                fs = uri.get("fsPath") or ""
+                match = fs == new_path or (old_id and ws.get("id") == old_id)
+                if not match:
+                    continue
+                ws["id"] = new_id
+                uri.update(uri_obj(new_path))
+                uri["fsPath"] = new_path
+                uri["path"] = new_path
+                uri["external"] = file_uri(new_path)
+                p["name"] = new_name
+                changed = True
+            if changed:
+                cur.execute(
+                    "update ItemTable set value=? where key='glass.localAgentProjects.v1'",
+                    (json.dumps(glass, separators=(",", ":")),),
+                )
+
+        # metadata
+        cur.execute(
+            "select value from ItemTable where key='workspaceMetadata.entries'"
+        )
+        row = cur.fetchone()
+        if row:
+            meta = json.loads(row[0])
+            entries = meta["entries"] if isinstance(meta, dict) and "entries" in meta else meta
+            changed = False
+            if isinstance(entries, list):
+                for e in entries:
+                    dp = e.get("displayPath") or ""
+                    if dp == new_path or (old_id and e.get("workspaceId") == old_id):
+                        e["workspaceId"] = new_id
+                        e["displayPath"] = new_path
+                        e["folderUri"] = file_uri(new_path)
+                        changed = True
+                if changed:
+                    payload = (
+                        {"entries": entries}
+                        if isinstance(meta, dict) and "entries" in meta
+                        else entries
+                    )
+                    cur.execute(
+                        "update ItemTable set value=? where key='workspaceMetadata.entries'",
+                        (json.dumps(payload, separators=(",", ":")),),
+                    )
+        con.commit()
+    finally:
+        con.close()
+
+
+def fix_markdown_popup(dry_run: bool) -> None:
+    """Stop searking.preview-vscode reload loop."""
+    if SETTINGS_JSON.is_file():
+        data = json.loads(SETTINGS_JSON.read_text())
+    else:
+        data = {}
+    if data.get("markdown.fenced-languages.enabled") is not False:
+        log("set markdown.fenced-languages.enabled = false")
+        if not dry_run:
+            data["markdown.fenced-languages.enabled"] = False
+            SETTINGS_JSON.write_text(json.dumps(data, indent=2) + "\n")
+    grammar = (
+        HOME
+        / ".cursor/extensions/searking.preview-vscode-2.5.1-universal"
+        / "dist/syntaxes/markdown-fenced-languages.tmLanguage.json"
+    )
+    # glob any version
+    if not grammar.is_file():
+        matches = list(
+            (HOME / ".cursor/extensions").glob(
+                "searking.preview-vscode-*/dist/syntaxes/markdown-fenced-languages.tmLanguage.json"
+            )
+        )
+        grammar = matches[0] if matches else grammar
+    empty = {
+        "scopeName": "markdown.fenced-languages.injection",
+        "injectionSelector": "L:markup.fenced_code.block.markdown",
+        "patterns": [],
+        "repository": {},
+    }
+    text = json.dumps(empty, indent="\t") + "\n"
+    if grammar.parent.is_dir():
+        log(f"write empty fenced-languages grammar -> {grammar}")
+        if not dry_run:
+            grammar.write_text(text)
+
+
+def default_jobs() -> list[tuple[str | None, str]]:
+    jobs: list[tuple[str | None, str]] = []
+    for old, new in PROBLEMSOLVE_RENAMES.items():
+        new_path = str(PROBLEMSOLVE / new)
+        old_path = str(PROBLEMSOLVE / old)
+        # special: vncviewerproblem historically lived under /xxx/
+        if old == "vncviewerproblem":
+            # Prefer new problemsolve path; old id may be from /xxx/...
+            jobs.append(("/xxx/vncviewerproblem", new_path))
+            continue
+        jobs.append((old_path, new_path))
+    return jobs
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(
+        description="Repair Cursor session bindings after folder renames. "
+        "Quit Cursor completely before running."
+    )
+    p.add_argument(
+        "paths",
+        nargs="*",
+        help="optional destination folders to repair "
+        "(default: all known problemsolve renames)",
+    )
+    p.add_argument("-n", "--dry-run", action="store_true")
+    p.add_argument(
+        "-f",
+        "--force",
+        action="store_true",
+        help="run even if Cursor appears to be running (unsafe)",
+    )
+    p.add_argument(
+        "--fix-markdown-popup",
+        action="store_true",
+        default=True,
+        help="disable preview-vscode fenced-languages reload loop (default)",
+    )
+    p.add_argument(
+        "--no-fix-markdown-popup",
+        action="store_true",
+        help="skip markdown popup fix",
+    )
+    args = p.parse_args(argv)
+
+    running = cursor_running()
+    if running and not args.force:
+        log("ERROR: Cursor still appears to be running:")
+        for line in running[:8]:
+            log(f"  {line}")
+        log("")
+        log("Quit all Cursor windows (and tray), then re-run:")
+        log(f"  {Path(__file__).resolve()}")
+        log("Or pass --force to run anyway (may be overwritten when Cursor exits).")
+        return 2
+
+    if args.paths:
+        jobs: list[tuple[str | None, str]] = []
+        # Match dest path to known old name when possible
+        rev = {v: k for k, v in PROBLEMSOLVE_RENAMES.items()}
+        for raw in args.paths:
+            new_path = str(Path(raw).expanduser().resolve())
+            base = Path(new_path).name
+            old_base = rev.get(base)
+            old_path = str(PROBLEMSOLVE / old_base) if old_base else None
+            if base == "tigervnc mouse clicks eaten":
+                old_path = "/xxx/vncviewerproblem"
+            jobs.append((old_path, new_path))
+    else:
+        jobs = default_jobs()
+
+    for old_path, new_path in jobs:
+        repair_one(old_path=old_path, new_path=new_path, dry_run=args.dry_run)
+
+    if args.fix_markdown_popup and not args.no_fix_markdown_popup:
+        fix_markdown_popup(args.dry_run)
+
+    log("")
+    log("Done." + (" (dry-run)" if args.dry_run else ""))
+    log("Now start Cursor and open the renamed folder.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

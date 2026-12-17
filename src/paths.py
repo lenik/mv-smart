@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 from pathlib import Path
@@ -12,6 +13,21 @@ from pathlib import Path
 
 def abspath(path: str | os.PathLike[str]) -> Path:
     return Path(os.path.abspath(os.path.expanduser(str(path))))
+
+
+def cursor_workspace_id(path: Path | str, *, ino: int | None = None) -> str:
+    """Cursor single-folder workspaceStorage id.
+
+    Empirically (Cursor linux build): ``md5(fsPath + String(ino))``.
+    ``ino`` defaults to the live inode of ``path`` (``mv`` preserves it).
+    """
+    p = abspath(path)
+    if ino is None:
+        ino = p.stat().st_ino
+    h = hashlib.md5()
+    h.update(str(p).encode("utf-8"))
+    h.update(str(ino).encode("utf-8"))
+    return h.hexdigest()
 
 
 def cursor_project_slug(path: Path | str) -> str:

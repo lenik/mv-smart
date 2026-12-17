@@ -15,9 +15,14 @@ mv-smart (0.1.0) unstable; urgency=medium
   * Document the CLI in man/mv-smart.adoc, README.md, and README-zh_CN.md.
   * Add path-helper unit tests; refresh bash completion and package
     descriptions.
+  * Retarget Cursor workspaceStorage by path+inode id (md5), merge
+    composer data when both ids exist, and rewrite
+    glass.localAgentProjects, workspaceMetadata, and composerHeaders so
+    chats stay attached after a rename.
+  * Add scripts/repair-cursor-sessions to rebind Cursor chats after a
+    folder rename once Cursor is quit.
 
- -- Lenik (谢继雷) <lenik@bodz.net>  Fri, 04 Dec 2026 18:49:58 +0800
-
+ -- Lenik (谢继雷) <lenik@bodz.net>  Thu, 17 Dec 2026 15:20:29 +0800
 
 mv-smart (0.0.1) unstable; urgency=medium
 

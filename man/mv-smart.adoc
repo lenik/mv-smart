@@ -28,8 +28,8 @@ path.
 Built-in backends:
 
 * *cursor* — Cursor / Grok Build project slugs under `~/.cursor/projects/`,
-  workspaceStorage, `storage.json`, `glass.localAgentProjects`, and
-  `workspaceMetadata`.
+  workspaceStorage (directory id `md5(path + inode)`), `storage.json`,
+  `glass.localAgentProjects`, `workspaceMetadata`, and `composerHeaders`.
 * *windsurf* — Windsurf Cascade workspaceStorage and `storage.json`.
 * *devin* — Devin (same layout as Windsurf).
 
@@ -92,6 +92,12 @@ Close Cursor/Windsurf windows on the path being moved when possible;
 
 Cursor project slug = absolute path without leading `/`, with `/`, `_`, and
 spaces turned into `-`.
+
+Cursor single-folder workspaceStorage id = MD5 of the absolute path
+concatenated with the directory inode. A rename keeps the inode, so
+*mv-smart* moves (or merges) that storage directory and retargets
+`composerHeaders` to the new id. Updating only `workspace.json` leaves
+chats on the old id.
 
 == Author
 

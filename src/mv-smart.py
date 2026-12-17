@@ -14,18 +14,29 @@ from pathlib import Path
 from typing import TextIO
 
 
+def _is_libdir(path: Path) -> bool:
+    return (path / "runtime.py").is_file() and (
+        path / "backends" / "__init__.py"
+    ).is_file()
+
+
 def _add_libdir() -> None:
-    """Put helper modules on sys.path for builddir and prefix installs."""
+    """Put helper modules on sys.path for builddir and prefix installs.
+
+    Require ``backends/`` as well as ``runtime.py``: other packages also
+    install a generic ``runtime.py`` into bindir (identicon), so a lone
+    ``runtime.py`` is not enough to identify this program's modules.
+    """
     here = Path(__file__).resolve().parent
     candidates: list[Path] = []
     env = os.environ.get("MV_SMART_LIBDIR")
     if env:
         candidates.append(Path(env))
-    candidates.append(here)
-    # Prefix layout: $prefix/bin/mv-smart + $prefix/share/mv-smart/
+    # Prefix layout first: $prefix/bin/mv-smart + $prefix/share/mv-smart/
     candidates.append(here.parent / "share" / "mv-smart")
+    candidates.append(here)
     for cand in candidates:
-        if (cand / "runtime.py").is_file():
+        if _is_libdir(cand):
             path = str(cand)
             if path not in sys.path:
                 sys.path.insert(0, path)
